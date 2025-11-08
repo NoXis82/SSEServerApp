@@ -34,94 +34,94 @@ import java.nio.file.Files.write
 import java.util.UUID
 import kotlin.collections.mapOf
 
-
-fun main() {
-
-    val sseManager = SSEManager()
-
-
-    embeddedServer(Netty, port = 8080, host = "0.0.0.0") {
-        install(ContentNegotiation) { json() }
-//        install(SSE)
-        install(CORS) {
-            anyHost()
-            allowMethod(HttpMethod.Options)
-            allowMethod(HttpMethod.Get)
-            allowMethod(HttpMethod.Post)
-            allowHeader(HttpHeaders.Authorization)
-            allowHeader(HttpHeaders.ContentType)
-            allowHeader("Last-Event-ID")
-        }
-
-        routing {
-
-            get("/") {
-                call.respondText("SSE Server is running. Use /events for SSE connection")
-            }
-
-            //Основной эндпоинт для SSE
-            get("/events") {
-                val clientId = call.request.queryParameters["clientId"] ?: UUID.randomUUID().toString()
-                val lastEventId = call.request.headers["Last_Event-ID"]
-                call.respondSSE(clientId, lastEventId, sseManager)
-            }
-
-            //Эндпоинт с авторизацией
-            get("/auth/events") {
-                val authHeader = call.request.headers["Authorization"]
-                if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-                    call.respond(HttpStatusCode.Unauthorized, "Missing or invalid authorization header")
-                    return@get
-                }
-                val token = authHeader.removePrefix("Bearer ")
-                //Здесь должна быть проверка токена
-                if (token != "test-token-123") {
-                    call.respond(HttpStatusCode.Unauthorized, "Invalid token")
-                    return@get
-                }
-                val clientId = call.request.queryParameters["clientId"] ?: "auth-user-${UUID.randomUUID()}"
-                call.respondSSE(clientId, null, sseManager)
-            }
-
-            //Отправка сообщений всем клиентам
-            post("/broadcast") {
-                try {
-                    val message = call.receiveParameters()
-                    val text = message["message"] ?: "Hello from server!"
-                    val eventType = message["eventType"] ?: "message"
-                    val messageEvent = MessageEvent(
-                        id = UUID.randomUUID().toString(),
-                        text = text,
-                        timestamp = System.currentTimeMillis(),
-                        user = "server"
-                    )
-                    val jsonMessage = Json.encodeToString(MessageEvent.serializer(), messageEvent)
-                    sseManager.broadcastMessage(jsonMessage, eventType)
-                    call.respond(
-                        mapOf(
-                            "status" to "Message broadcasted",
-                            "recipients" to sseManager.getActivityConnections()
-                        )
-                    )
-                } catch (e: Exception) {
-                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to e.message))
-                }
-            }
-
-
-            //Статус сервера
-            get("/status") {
-                val statusContent = """
-                    event: status
-                    activeConnections: ${sseManager.getActivityConnections()}
-                    status: running
-                    timestamp: ${System.currentTimeMillis()}
-                """.trimIndent()
-                call.respondText(statusContent)
-            }
-        }
-    }.start(wait = true)
-}
+//
+//fun main() {
+//
+//    val sseManager = SSEManager()
+//
+//
+//    embeddedServer(Netty, port = 8080, host = "0.0.0.0") {
+//        install(ContentNegotiation) { json() }
+////        install(SSE)
+//        install(CORS) {
+//            anyHost()
+//            allowMethod(HttpMethod.Options)
+//            allowMethod(HttpMethod.Get)
+//            allowMethod(HttpMethod.Post)
+//            allowHeader(HttpHeaders.Authorization)
+//            allowHeader(HttpHeaders.ContentType)
+//            allowHeader("Last-Event-ID")
+//        }
+//
+//        routing {
+//
+//            get("/") {
+//                call.respondText("SSE Server is running. Use /events for SSE connection")
+//            }
+//
+//            //Основной эндпоинт для SSE
+//            get("/events") {
+//                val clientId = call.request.queryParameters["clientId"] ?: UUID.randomUUID().toString()
+//                val lastEventId = call.request.headers["Last_Event-ID"]
+//                call.respondSSE(clientId, lastEventId, sseManager)
+//            }
+//
+//            //Эндпоинт с авторизацией
+//            get("/auth/events") {
+//                val authHeader = call.request.headers["Authorization"]
+//                if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+//                    call.respond(HttpStatusCode.Unauthorized, "Missing or invalid authorization header")
+//                    return@get
+//                }
+//                val token = authHeader.removePrefix("Bearer ")
+//                //Здесь должна быть проверка токена
+//                if (token != "test-token-123") {
+//                    call.respond(HttpStatusCode.Unauthorized, "Invalid token")
+//                    return@get
+//                }
+//                val clientId = call.request.queryParameters["clientId"] ?: "auth-user-${UUID.randomUUID()}"
+//                call.respondSSE(clientId, null, sseManager)
+//            }
+//
+//            //Отправка сообщений всем клиентам
+//            post("/broadcast") {
+//                try {
+//                    val message = call.receiveParameters()
+//                    val text = message["message"] ?: "Hello from server!"
+//                    val eventType = message["eventType"] ?: "message"
+//                    val messageEvent = MessageEvent(
+//                        id = UUID.randomUUID().toString(),
+//                        text = text,
+//                        timestamp = System.currentTimeMillis(),
+//                        user = "server"
+//                    )
+//                    val jsonMessage = Json.encodeToString(MessageEvent.serializer(), messageEvent)
+//                    sseManager.broadcastMessage(jsonMessage, eventType)
+//                    call.respond(
+//                        mapOf(
+//                            "status" to "Message broadcasted",
+//                            "recipients" to sseManager.getActivityConnections()
+//                        )
+//                    )
+//                } catch (e: Exception) {
+//                    call.respond(HttpStatusCode.BadRequest, mapOf("error" to e.message))
+//                }
+//            }
+//
+//
+//            //Статус сервера
+//            get("/status") {
+//                val statusContent = """
+//                    event: status
+//                    activeConnections: ${sseManager.getActivityConnections()}
+//                    status: running
+//                    timestamp: ${System.currentTimeMillis()}
+//                """.trimIndent()
+//                call.respondText(statusContent)
+//            }
+//        }
+//    }.start(wait = true)
+//}
 
 suspend fun ApplicationCall.respondSSE(clientId: String, lastEventId: String?, sseManager: SSEManager) {
     val channel = sseManager.addConnection(clientId)
