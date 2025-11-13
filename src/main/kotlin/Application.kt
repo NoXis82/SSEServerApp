@@ -22,12 +22,12 @@ data class Product(val id: Int, val prices: List<Int>)
 
 
 fun main() {
-    embeddedServer(Netty, port = 8080) {
+    embeddedServer(Netty, port = 8085, host = "192.168.0.104") {
         install(SSE)
 
         routing {
             sse("/events") {
-                repeat(6) {
+                repeat(20) {
                     send(ServerSentEvent("this is SSE #$it"))
                     delay(1000)
                 }
@@ -38,8 +38,11 @@ fun main() {
                 val serializer = Json.serializersModule.serializer(typeInfo.kotlinType!!)
                 Json.encodeToString(serializer, it)
             }) {
-                send(Customer(0, "Jet", "Brains"))
-                send(Product(0, listOf(100, 200)))
+                repeat(20) {
+                    send(Customer(0, "Jet", "Brains"))
+                    delay(5000)
+                }
+//                send(Product(0, listOf(100, 200)))
             }
 
             // example with heartbeat
@@ -51,7 +54,7 @@ fun main() {
                 // ...
                 repeat(4) {
                     send(ServerSentEvent("Hello"))
-                    delay(10.milliseconds)
+                    delay(100.milliseconds)
                 }
             }
         }
